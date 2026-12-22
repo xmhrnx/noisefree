@@ -36,8 +36,8 @@ github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqd
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef/go.mod h1:nXTWP6+gD5+LUJ8krVhhoeHjvHTutPxMYl5SvkcnJNE=
 github.com/wailsapp/go-webview2 v1.0.23 h1:jmv8qhz1lHibCc79bMM/a/FqOnnzOGEisLav+a0b9P0=
 github.com/wailsapp/go-webview2 v1.0.23/go.mod h1:qJmWAmAmaniuKGZPWwne+uor3AHMB5PFhqiK0Bbj8kc=
-github.com/xmhrnx/giode/autoupdate v0.0.0-20261222103513-89cf79e36fe4 h1:5L13/URgqnqt3DUYffdujWas+XCtX06qXbCyla8cfOQ=
-github.com/xmhrnx/giode/autoupdate v0.0.0-20261222103513-89cf79e36fe4/go.mod h1:46yxfz8iuWjEBjSQmcAesZ0daehd9GUojoNSdgZrI+o=
+github.com/xmhrnx/giode/autoupdate v0.0.0-20261222191039-7c8752d5f83e h1:4xLmXc4GPV4L3+HgQ6gUncWXXAtLoFUldduWzKXfHO4=
+github.com/xmhrnx/giode/autoupdate v0.0.0-20261222191039-7c8752d5f83e/go.mod h1:46yxfz8iuWjEBjSQmcAesZ0daehd9GUojoNSdgZrI+o=
 github.com/xmhrnx/giode/v2 v2.0.35-alpha.1 h1:gop4fNSREG6CGjzKwRQf5wta2y7TOvNe91PplbkvEps=
 github.com/xmhrnx/giode/v2 v2.0.35-alpha.1/go.mod h1:As9FoU43jHNWnxxcagk1oQzU+K3Zx/MmbhwcG0x4sNE=
 github.com/yalue/onnxruntime_go v1.27.0 h1:c1YSgDNtpf0WGtxj3YeRIb8VC5LmM1J+Ve3uHdteC1U=
