@@ -4,6 +4,7 @@ package main
 
 import (
 	_ "embed"
+	"github.com/xmhrnx/noisefree/internal/selfupdate"
 	"image"
 	"log"
 	"os"
@@ -58,6 +59,7 @@ func main() {
 		svc.Close()
 		os.Exit(0)
 	}()
+	defer selfupdate.Config(app).Start().Stop()
 	if err := app.Run(root.View); err != nil {
 		log.Fatal(err)
 	}
