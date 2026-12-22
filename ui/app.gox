@@ -5,10 +5,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/scroll"
-	"github.com/xmhrnx/giode/components/titlebar"
-	"github.com/xmhrnx/giode/components/toaster"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/scroll"
+	"github.com/xmhrnx/giode/v2/ui/components/titlebar"
+	"github.com/xmhrnx/giode/v2/ui/components/toaster"
 	"github.com/xmhrnx/noisefree/internal/core"
 	"github.com/xmhrnx/noisefree/internal/settings"
 )
@@ -87,7 +87,12 @@ func (a *App) Start() {
 func (a *App) tick() {
 	t := time.NewTicker(50 * time.Millisecond)
 	defer t.Stop()
-	for range t.C {
+	for {
+		select {
+		case <-a.svc.Done():
+			return
+		case <-t.C:
+		}
 		if !a.onHome.Load() || !a.win.WindowVisible() || !a.svc.Pipe.Running() {
 			continue
 		}
@@ -99,15 +104,24 @@ func (a *App) tick() {
 // View is the root view.
 func (a *App) View() giode.Element {
 	a.onHome.Store(a.page == pageHome)
-	body := giode.Row(giode.Styles{Width: -1, FlexGrow: 1, Wrap: giode.WrapNoWrap},
-		a.sidebar.View(),
-		giode.Box(giode.Styles{FlexGrow: 1, Height: -1, Width: -1}, a.content))
-	kids := []giode.Element{}
-	if a.bar != nil {
-		kids = append(kids, a.bar)
+	return <stack style={{Width: -1, Height: -1, Background: "theme.background", Color: "theme.text"}}>
+		       <visible if={a.bar != nil}>{a.bar}</visible>
+		       <row style={{Width: -1, FlexGrow: 1, Wrap: giode.WrapNoWrap}}>
+			       {a.sidebar.View()}
+			       <box style={{FlexGrow: 1, Height: -1, Width: -1}}>
+				       {a.content}
+			       </box>
+		       </row>
+		       {a.toasts}
+	       </stack>
+}
+
+// All pages share one scroll viewport. Start a new page at its header.
+func (a *App) navigate(page int) {
+	if a.page != page {
+		a.page = page
+		a.content.ScrollTo(0)
 	}
-	kids = append(kids, body, a.toasts)
-	return giode.Stack(giode.Styles{Width: -1, Height: -1, Background: "theme.background", Color: "theme.text"}, kids...)
 }
 
 func (a *App) pageView() giode.Element {
@@ -120,7 +134,9 @@ func (a *App) pageView() giode.Element {
 	default:
 		page = a.home.View()
 	}
-	return giode.Box(giode.Styles{Width: -1, Padding: giode.Inset{Top: 28, Right: 32, Bottom: 40, Left: 32}}, page)
+	return <box style={{Width: -1, Padding: giode.Inset{Top: 28, Right: 32, Bottom: 40, Left: 32}}}>
+		       {page}
+	       </box>
 }
 
 func (a *App) live() bool { return a.svc.Pipe.Running() }

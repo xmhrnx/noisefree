@@ -67,15 +67,15 @@ func Open(dir, libPath string, acc Accelerator) (*Model, error) {
 		m.Close()
 		return nil, warn
 	}
-	defer func() { opts.Destroy() }()
 	if warn != nil {
 		m.Warning = warn.Error()
 		opts.Destroy()
-		if opts, used, _ = sessionOptions(CPU); opts == nil {
+		if opts, used, err = sessionOptions(CPU); err != nil {
 			m.Close()
-			return nil, warn
+			return nil, fmt.Errorf("configure CPU fallback: %w", err)
 		}
 	}
+	defer opts.Destroy()
 	m.accel = used
 	m.s1, err = ort.NewAdvancedSession(filepath.Join(dir, "model_1.onnx"),
 		[]string{"input_2", "input_3"}, []string{"activation_2", "tf_op_layer_stack_2"},
@@ -96,7 +96,7 @@ func Open(dir, libPath string, acc Accelerator) (*Model, error) {
 func (m *Model) Accelerator() Accelerator { return m.accel }
 
 // Latency is the model's algorithmic delay at 48 kHz, excluding framing.
-func (m *Model) Latency() int { return (blockLen-blockShift)*3 + 2*m.rs.Latency() }
+func (m *Model) Latency() int { return (blockLen-blockShift)*3 + m.rs.RoundTripLatency() }
 
 // Process enhances FrameSize samples at 48 kHz in place.
 func (m *Model) Process(frame []float32) {

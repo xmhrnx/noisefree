@@ -1,0 +1,55 @@
+package ui
+
+import (
+	"image"
+	"testing"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/elements"
+)
+
+func TestCardGrid(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		width int
+		scale float32
+		want  image.Point
+		rows  int
+	}{
+		{"compact", 879, 1, image.Pt(879, 310), 7},
+		{"two columns", 880, 1, image.Pt(430, 310), 4},
+		{"odd width", 939, 1, image.Pt(459, 310), 4},
+		{"scaled", 1350, 1.5, image.Pt(660, 465), 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			elements.BeginFrame()
+			defer elements.EndFrame()
+			gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: tc.scale, PxPerSp: tc.scale},
+				Constraints: layout.Constraints{Max: image.Pt(tc.width, 10000)}}
+			var sizes [7]image.Point
+			var cards []giode.Element
+			for i := range sizes {
+				cards = append(cards, giode.Raw(func(gtx layout.Context) layout.Dimensions {
+					// The last, unpaired card is the tallest.
+					size := gtx.Constraints.Constrain(image.Pt(100, gtx.Dp(unit.Dp(250+10*i))))
+					if !elements.Measuring() {
+						sizes[i] = size
+					}
+					return layout.Dimensions{Size: size}
+				}))
+			}
+			dims := cardGrid(cards...).Layout(gtx)
+			for i, size := range sizes {
+				if size != tc.want {
+					t.Errorf("card %d size = %v, want %v", i, size, tc.want)
+				}
+			}
+			if want := tc.rows*tc.want.Y + (tc.rows-1)*gtx.Dp(20); dims.Size.Y != want {
+				t.Errorf("grid height = %d, want %d", dims.Size.Y, want)
+			}
+		})
+	}
+}

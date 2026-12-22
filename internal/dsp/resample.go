@@ -33,8 +33,10 @@ func NewResampler3() *Resampler3 {
 	return r
 }
 
-// Latency is the filter delay at 48 kHz, in samples, for one pass.
-func (r *Resampler3) Latency() int { return len(r.taps) / 2 }
+// RoundTripLatency is the combined delay of Down and Up in 48 kHz samples.
+// Each FIR contributes (N-1)/2 samples. Down keeps the last sample of
+// each triplet and Up emits it at the first position, advancing it by two.
+func (r *Resampler3) RoundTripLatency() int { return len(r.taps) - 1 - 2 }
 
 // Down writes len(in)/3 samples at 16 kHz to out.
 func (r *Resampler3) Down(in, out []float32) {

@@ -1,0 +1,17 @@
+package ui
+
+import "github.com/xmhrnx/giode/v2"
+
+// statTile shows one live number with an icon.
+func statTile(iconName, label, value, color, tint string) giode.Element {
+	return <row style={{Gap: 10, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, FlexGrow: 1,
+		       Background: raised, BorderRadius: 12, BorderWidth: 1, BorderColor: "theme.border", Padding: giode.SymmetricInset(12, 10)}}>
+		       <box style={{Background: tint, BorderRadius: 8, Padding: giode.UniformInset(6)}}>
+			       {icon(iconName, 15, color)}
+		       </box>
+		       <stack style={{Gap: 1}}>
+			       <text style={caption}>{label}</text>
+			       <text style={{FontSize: 14, FontWeight: giode.FontWeightSemiBold, Color: "theme.text"}}>{value}</text>
+		       </stack>
+	       </row>
+}

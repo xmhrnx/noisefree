@@ -64,8 +64,10 @@ func Load(dir string) (Settings, error) {
 	if err != nil {
 		return s, err
 	}
-	err = json.Unmarshal(data, &s)
-	return s, err
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Defaults(), err
+	}
+	return s, nil
 }
 
 // Save writes the settings atomically.

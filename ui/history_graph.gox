@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/styles/properties"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/styles/properties"
 	"github.com/xmhrnx/noisefree/internal/dsp"
 )
 
@@ -36,21 +36,21 @@ var historyColors = func() []string {
 
 // View draws the graph filling its parent's width.
 func (g *historyGraph) View(height int) giode.Element {
-	return giode.Canvas(giode.Styles{Width: -1, Height: properties.Height(height)}, func(p *giode.Painter) {
-		w, h := p.Width(), p.Height()
-		step := w / historyLen
-		bar := max(step-2, 1)
-		mid := h / 2
-		p.Line(0, mid, w, mid, 1, track)
-		for i := 0; i < historyLen; i++ {
-			k := (g.pos + i) % historyLen
-			x := float32(i) * step
-			if r := g.raw[k] * (h - 4) / 2; r > 0.5 {
-				p.Rect(x, mid-r, bar, 2*r, bar/2, rawBar)
-			}
-			if c := g.clean[k] * (h - 4) / 2; c > 0.5 {
-				p.Rect(x, mid-c, bar, 2*c, bar/2, historyColors[i])
-			}
-		}
-	})
+	return <canvas style={{Width: -1, Height: properties.Height(height)}} draw={func(p *giode.Painter) {
+		       w, h := p.Width(), p.Height()
+		       step := w / historyLen
+		       bar := max(step-2, 1)
+		       mid := h / 2
+		       p.Line(0, mid, w, mid, 1, track)
+		       for i := 0; i < historyLen; i++ {
+			       k := (g.pos + i) % historyLen
+			       x := float32(i) * step
+			       if r := g.raw[k] * (h - 4) / 2; r > 0.5 {
+				       p.Rect(x, mid-r, bar, 2*r, bar/2, rawBar)
+			       }
+			       if c := g.clean[k] * (h - 4) / 2; c > 0.5 {
+				       p.Rect(x, mid-c, bar, 2*c, bar/2, historyColors[i])
+			       }
+		       }
+	       }} />
 }

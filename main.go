@@ -4,15 +4,15 @@ package main
 
 import (
 	_ "embed"
-	"github.com/xmhrnx/noisefree/internal/selfupdate"
 	"image"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
 	"github.com/xmhrnx/noisefree/internal/core"
+	"github.com/xmhrnx/noisefree/internal/selfupdate"
 	"github.com/xmhrnx/noisefree/ui"
 )
 

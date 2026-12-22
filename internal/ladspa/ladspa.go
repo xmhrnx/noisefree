@@ -58,6 +58,9 @@ type Plugin struct {
 // Open loads the library at path and instantiates the plugin with the given
 // label (or the first mono effect when label is empty) at sampleRate.
 func Open(path, label string, sampleRate, maxBlock int) (*Plugin, error) {
+	if sampleRate <= 0 || maxBlock <= 0 {
+		return nil, errors.New("sample rate and block size must be positive")
+	}
 	cpath := C.CString(path)
 	defer C.free(unsafe.Pointer(cpath))
 	var errBuf [512]C.char

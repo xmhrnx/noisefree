@@ -1,0 +1,26 @@
+package ui
+
+import "github.com/xmhrnx/giode/v2"
+
+// section is sectionStyled with the standard card style.
+func section(iconName, title, subtitle string, trailing giode.Element, kids ...giode.Element) giode.Element {
+	return sectionStyled(cardStyle, iconName, title, subtitle, trailing, kids...)
+}
+
+// sectionStyled is a titled card: an icon badge, a title with a subtitle, an
+// optional trailing control, then the content.
+func sectionStyled(st giode.Styles, iconName, title, subtitle string, trailing giode.Element, kids ...giode.Element) giode.Element {
+	return <box style={st}>
+		       <row style={{Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+			       <box style={{Background: tintPrimary, BorderRadius: 10, Padding: giode.UniformInset(8)}}>
+				       {icon(iconName, 18, "theme.primary")}
+			       </box>
+			       <stack style={{Gap: 2, FlexGrow: 1}}>
+				       <text style={h2}>{title}</text>
+				       <text style={muted}>{subtitle}</text>
+			       </stack>
+			       <visible if={trailing != nil}>{trailing}</visible>
+		       </row>
+		       {...kids}
+	       </box>
+}

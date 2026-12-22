@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/xmhrnx/giode/components/titlebar"
+import "github.com/xmhrnx/giode/v2/ui/components/titlebar"
 
 // On Windows the window is frameless with Giode's title bar, which keeps
 // native snapping and resize borders.

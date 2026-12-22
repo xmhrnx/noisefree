@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/slider"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/slider"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
 	"github.com/xmhrnx/noisefree/internal/settings"
 )
 
@@ -47,21 +47,24 @@ func (c *enhancementsCard) View(st giode.Styles) giode.Element {
 	set := c.a.svc.Settings()
 	kids := []giode.Element{
 		settingRow("Rumble filter", "Cuts desk thumps, traffic rumble and hum below 80 Hz.", c.highPass),
-		giode.Divider(giode.Styles{Color: "theme.border"}),
+		<divider style={{Color: "theme.border"}} />,
 		settingRow("Noise gate", "Mutes the microphone completely between words.", c.gate),
 	}
 	if set.Gate {
 		kids = append(kids, sliderRow("Gate threshold", dB(set.GateDB), c.gateLevel))
 	}
-	kids = append(kids, giode.Divider(giode.Styles{Color: "theme.border"}),
+	kids = append(kids, <divider style={{Color: "theme.border"}} />,
 		sliderRow("Output volume", dB(set.GainDB), c.gain))
 	return sectionStyled(st, "sliders-horizontal", "Voice enhancements", "Lightweight extras, applied after noise removal.", nil, kids...)
 }
 
 func sliderRow(label, value string, s *slider.Slider) giode.Element {
-	return giode.Stack(giode.Styles{Gap: 10, Width: -1},
-		giode.Row(giode.Styles{Wrap: giode.WrapNoWrap, Align: giode.AlignCenter},
-			giode.Text(label, overline), spacer(),
-			giode.Text(value, giode.Styles{FontSize: 13, FontWeight: giode.FontWeightSemiBold, Color: "theme.accent"})),
-		s)
+	return <stack style={{Gap: 10, Width: -1}}>
+		       <row style={{Wrap: giode.WrapNoWrap, Align: giode.AlignCenter}}>
+			       <text style={overline}>{label}</text>
+			       {spacer()}
+			       <text style={{FontSize: 13, FontWeight: giode.FontWeightSemiBold, Color: "theme.accent"}}>{value}</text>
+		       </row>
+		       {s}
+	       </stack>
 }

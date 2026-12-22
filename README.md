@@ -97,6 +97,7 @@ plugin's first mono effect at 48 kHz.
 ## Build
 
 ```sh
+go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1
 giode run                 # run on this computer
 giode build               # dist/<platform>
 giode build windows       # cross-compiles from Linux with x86_64-w64-mingw32-gcc
@@ -111,7 +112,7 @@ platform needs a C compiler. On Linux you also need Gio's usual headers (see
 ## Releases
 
 `.github/workflows/release.yml` runs only when a GitHub release is published.
-It runs `go vet` and `go test`, then builds:
+It checks GOX formatting and runs tests with vet enabled, then builds:
 
 - Linux: `.deb` and `.rpm`
 - macOS: a universal `.dmg` (signed with the microphone entitlement and
@@ -140,15 +141,21 @@ internal/vmic            virtual microphone per OS
 internal/settings        JSON settings
 internal/core            ties it together; no UI code
 internal/cmd/msixmic     release tool: declares the microphone in the MSIX
-ui/                      Giode interface, one component per file
+ui/                      Giode v2 GOX views, Go theme and platform helpers
 ```
 
 ## Tests
 
+Use the pinned Giode CLI for the app. It compiles the `.gox` views in a
+temporary overlay. Plain Go commands skip these files and can still be
+used for the packages under `internal/`.
+
 ```sh
-go test ./...
+giode fmt -check .
+giode test -vet=all ./...
+giode test -race ./...
 NOISEFREE_TEST_NETWORK=1 go test ./internal/catalog -run Internet        # installs DTLN + ONNX Runtime
-NOISEFREE_TEST_PULSE=1 go test ./internal/audio ./internal/vmic          # full chain, preview and default-device guard on a PulseAudio server
+NOISEFREE_TEST_PULSE=1 go test -p 1 -count=1 ./internal/audio ./internal/vmic          # full chain, preview and default-device guard on a PulseAudio server
 NOISEFREE_TEST_ORT=/path/libonnxruntime.so.1.24.4 NOISEFREE_TEST_DTLN=/path/models go test ./internal/dtln
 ```
 

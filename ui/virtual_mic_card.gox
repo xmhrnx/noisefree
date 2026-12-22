@@ -1,0 +1,66 @@
+package ui
+
+import (
+	"context"
+
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/open"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+)
+
+// virtualMicCard tells the user what to pick in Discord, Zoom or OBS, or
+// how to get a virtual microphone driver.
+type virtualMicCard struct {
+	a   *App
+	get *button.Button
+}
+
+func newVirtualMicCard(a *App) *virtualMicCard {
+	c := &virtualMicCard{a: a}
+	c.get = giode.Button("Get the free driver", primaryButton()).Icon(icon("external-link", 15, "")).OnClick(func() {
+		url := a.svc.VirtualMic().InstallURL
+		go func() {
+			if err := open.URL(context.Background(), a.win, url); err != nil {
+				a.win.Post(func() { a.toast(giode.ToastError, "Couldn't open the browser: "+err.Error()) })
+			}
+		}()
+	})
+	return c
+}
+
+// View lays out the card.
+func (c *virtualMicCard) View(st giode.Styles) giode.Element {
+	vm := c.a.svc.VirtualMic()
+	set := c.a.svc.Settings()
+	var kids []giode.Element
+	switch {
+	case !set.VirtualMic:
+		kids = append(kids, <text style={muted}>The virtual microphone is turned off in Settings. NoiseFree plays the clean audio to the output you chose.</text>)
+	case vm.Ready:
+		kids = append(kids,
+			<row style={{Gap: 10, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Background: tintSuccess,
+				BorderRadius: 12, Padding: giode.SymmetricInset(14, 12), Width: -1}}>
+				{icon("shield-check", 20, "theme.success")}
+				<stack style={{Gap: 2, FlexGrow: 1}}>
+					<text style={{FontSize: 13.5, FontWeight: giode.FontWeightSemiBold, Color: "theme.text"}}>Ready</text>
+					<text style={muted}>In Discord, Zoom, Teams, OBS or your browser, choose this microphone:</text>
+				</stack>
+			</row>,
+			<row style={{Gap: 10, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Background: raised, BorderRadius: 10,
+				BorderWidth: 1, BorderColor: "theme.border", Padding: giode.SymmetricInset(14, 10), Width: -1}}>
+				{icon("mic", 16, "theme.primary")}
+				<text style={{FontSize: 14, FontWeight: giode.FontWeightSemiBold, Color: "theme.text"}}>{vm.MicName}</text>
+			</row>)
+	default:
+		kids = append(kids,
+			<row style={{Gap: 10, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Background: tintWarning,
+				BorderRadius: 12, Padding: giode.SymmetricInset(14, 12), Width: -1}}>
+				{icon("circle-alert", 20, "theme.warning")}
+				<text style={{FontSize: 13, Color: "theme.text", LineHeight: 19, FlexGrow: 1}}>{vm.Help}</text>
+			</row>)
+		if vm.InstallURL != "" {
+			kids = append(kids, c.get)
+		}
+	}
+	return sectionStyled(st, "mic", "Virtual microphone", "How other apps receive your clean voice.", nil, kids...)
+}

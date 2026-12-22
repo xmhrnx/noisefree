@@ -7,10 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/button"
-	"github.com/xmhrnx/giode/components/dialog"
-	"github.com/xmhrnx/giode/components/input"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/files"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+	"github.com/xmhrnx/giode/v2/ui/components/dialog"
+	"github.com/xmhrnx/giode/v2/ui/components/input"
 	"github.com/xmhrnx/noisefree/internal/catalog"
 )
 
@@ -39,32 +40,44 @@ func newAddEngineDialog(a *App) *addEngineDialog {
 
 func (d *addEngineDialog) content() giode.Element {
 	option := func(iconName, title, desc string, action giode.Element) giode.Element {
-		return giode.Row(giode.Styles{Gap: 14, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
-			Padding: giode.UniformInset(14), Background: raised, BorderRadius: 12, BorderWidth: 1, BorderColor: "theme.border"},
-			giode.Box(giode.Styles{Background: tintPrimary, BorderRadius: 10, Padding: giode.UniformInset(8)}, icon(iconName, 18, "theme.primary")),
-			giode.Stack(giode.Styles{Gap: 2, FlexGrow: 1},
-				giode.Text(title, giode.Styles{FontSize: 13.5, FontWeight: giode.FontWeightSemiBold, Color: "theme.text"}),
-				giode.Text(desc, muted)),
-			action)
+		return <row style={{Gap: 14, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
+			       Padding: giode.UniformInset(14), Background: raised, BorderRadius: 12, BorderWidth: 1, BorderColor: "theme.border"}}>
+			       <box style={{Background: tintPrimary, BorderRadius: 10, Padding: giode.UniformInset(8)}}>
+				       {icon(iconName, 18, "theme.primary")}
+			       </box>
+			       <stack style={{Gap: 2, FlexGrow: 1}}>
+				       <text style={{FontSize: 13.5, FontWeight: giode.FontWeightSemiBold, Color: "theme.text"}}>{title}</text>
+				       <text style={muted}>{desc}</text>
+			       </stack>
+			       {action}
+		       </row>
 	}
-	return giode.Stack(giode.Styles{Gap: 16, Width: -1},
-		giode.Text("Add a noise suppression engine", giode.Styles{FontSize: 18, FontWeight: giode.FontWeightBold, Color: "theme.text"}),
-		giode.Text("NoiseFree runs any LADSPA voice plugin at 48 kHz, and installs engines described by a JSON manifest.", muted),
-		option("blocks", "LADSPA plugin", "A .so, .dll or .dylib with a mono effect.", d.pluginBtn),
-		option("file-plus", "Engine manifest", "A .json file describing downloads and settings.", d.manifestBtn),
-		giode.Stack(giode.Styles{Gap: 8, Width: -1},
-			giode.Text("Manifest URL", overline),
-			giode.Row(giode.Styles{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1},
-				giode.Box(giode.Styles{FlexGrow: 1}, d.url), d.fetchBtn)),
-		giode.Row(giode.Styles{Width: -1, Wrap: giode.WrapNoWrap}, spacer(), d.closeBtn),
-	)
+	return <stack style={{Gap: 16, Width: -1}}>
+		       <text style={{FontSize: 18, FontWeight: giode.FontWeightBold, Color: "theme.text"}}>Add a noise suppression engine</text>
+		       <text style={muted}>NoiseFree runs any LADSPA voice plugin at 48 kHz, and installs engines described by a JSON manifest.</text>
+		       {option("blocks", "LADSPA plugin", "A .so, .dll or .dylib with a mono effect.", d.pluginBtn)}
+		       {option("file-plus", "Engine manifest", "A .json file describing downloads and settings.", d.manifestBtn)}
+		       <stack style={{Gap: 8, Width: -1}}>
+			       <text style={overline}>Manifest URL</text>
+			       <row style={{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1}}>
+				       <box style={{FlexGrow: 1}}>
+					       {d.url}
+				       </box>
+				       {d.fetchBtn}
+			       </row>
+		       </stack>
+		       <row style={{Width: -1, Wrap: giode.WrapNoWrap}}>
+			       {spacer()}
+			       {d.closeBtn}
+		       </row>
+	       </stack>
 }
 
 // pickFile shows the system picker in the background and hands the file's
 // name and bytes to done on the UI goroutine.
 func (d *addEngineDialog) pickFile(exts []string, done func(name string, data []byte)) {
 	go func() {
-		files, err := d.a.win.PickFiles(context.Background(), giode.PickOptions{Types: exts})
+		files, err := files.Pick(context.Background(), d.a.win, files.PickOptions{Types: exts})
 		if err != nil || len(files) == 0 {
 			if err != nil && !errors.Is(err, giode.ErrCanceled) {
 				d.a.win.Post(func() { d.a.toast(giode.ToastError, "Couldn't open the file: "+err.Error()) })

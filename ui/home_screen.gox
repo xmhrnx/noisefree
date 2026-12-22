@@ -1,0 +1,87 @@
+package ui
+
+import (
+	"fmt"
+	"image"
+	"math"
+
+	"gioui.org/layout"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/elements"
+	"github.com/xmhrnx/giode/v2/ui/styles/properties"
+)
+
+// homeScreen is the main page: the toggle, live activity, preview and
+// controls.
+type homeScreen struct {
+	hero         *heroCard
+	activity     *activityCard
+	preview      *previewCard
+	suppression  *suppressionCard
+	devices      *devicesCard
+	enhancements *enhancementsCard
+	vmic         *virtualMicCard
+}
+
+func newHomeScreen(a *App) *homeScreen {
+	return &homeScreen{
+		hero:         newHeroCard(a),
+		activity:     &activityCard{a: a},
+		preview:      newPreviewCard(a),
+		suppression:  newSuppressionCard(a),
+		devices:      newDevicesCard(a),
+		enhancements: newEnhancementsCard(a),
+		vmic:         newVirtualMicCard(a),
+	}
+}
+
+// View keeps the same reading order in both layouts.
+func (h *homeScreen) View() giode.Element {
+	st := cardStyle.With(giode.Styles{Width: -1})
+	center := st.With(giode.Styles{Align: giode.AlignCenter, Justify: giode.JustifyCenter})
+	return <stack style={{Gap: 20, Width: -1}}>
+		       {pageHeader("Microphone", "Crystal-clear voice on any GPU, any CPU.")}
+		       <cardGrid>
+			       {h.hero.View(center)}
+			       {h.activity.View(st)}
+			       {h.suppression.View(st)}
+			       {h.devices.View(st)}
+			       {h.preview.View(st)}
+			       {h.vmic.View(st)}
+			       {h.enhancements.View(st)}
+		       </cardGrid>
+	       </stack>
+}
+
+// Measure at the final column width so wrapping, warnings and optional
+// controls grow every row together, including the last, unpaired card.
+func cardGrid(children ...giode.Element) giode.Element {
+	return giode.Raw(func(gtx layout.Context) layout.Dimensions {
+		const gap = 20
+		width := gtx.Constraints.Max.X
+		columns := properties.GridTracks("1fr")
+		if width >= gtx.Dp(880) {
+			columns = "1fr 1fr"
+			width = (width - gtx.Dp(gap)) / 2
+		}
+		measure := gtx
+		measure.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, 1e6)}
+		height := 0
+		for _, child := range children {
+			height = max(height, elements.Measure(measure, child).Size.Y)
+		}
+		dp := math.Ceil(float64(gtx.Metric.PxToDp(height)))
+		rows := properties.GridTracks(fmt.Sprintf("repeat(%d, %.0f)", len(children), dp))
+		grid := <grid style={{Width: -1, Gap: gap, GridColumns: columns, GridRows: rows}}>
+			        {...children}
+		        </grid>
+		return grid.Layout(gtx)
+	})
+}
+
+func pageHeader(title, subtitle string) giode.Element {
+	return <stack style={{Gap: 4}}>
+		       <text style={h1}>{title}</text>
+		       <text style={{FontSize: 14, Color: "theme.muted"}}>{subtitle}</text>
+	       </stack>
+}

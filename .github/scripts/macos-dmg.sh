@@ -2,7 +2,7 @@
 # Builds the macOS .dmg for the GitHub release, in place of
 # `giode build -release dmg`.
 #
-# Giode CLI v0.1.35-alpha.1 signs Developer ID builds with the hardened
+# Giode CLI v2.0.35-alpha.1 signs Developer ID builds with the hardened
 # runtime and only Go's entitlements; without device.audio-input macOS then
 # never lets NoiseFree record. So this builds the signed app without
 # notarizing it, signs it again with assets/macos/developer-id.entitlements,

@@ -40,11 +40,10 @@ type preview struct {
 	rawEnv, cleanEnv [EnvelopeBuckets]atomic.Uint32
 	scratch          []float32
 
-	mu     sync.Mutex // guards the playback device
-	player *malgo.Device
+	player *malgo.Device // guarded by Pipeline.devicesMu
 	pos    atomic.Int64
 	which  atomic.Int32 // 0 clean, 1 raw
-	ended  chan struct{}
+	finish func()
 }
 
 // keepRaw stores the unprocessed block before the chain runs.
@@ -88,28 +87,39 @@ func peak(a *atomic.Uint32, s float32) {
 
 // StartRecording begins a new preview take. Audio must be running.
 func (p *Pipeline) StartRecording() error {
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
 	if !p.Running() {
 		return errors.New("start audio first")
 	}
 	v := &p.preview
-	p.StopPlayback()
+	p.stopPlayback()
 	if v.raw == nil {
 		v.raw, v.clean = make([]float32, previewSamples), make([]float32, previewSamples)
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	for i := range v.rawEnv {
 		v.rawEnv[i].Store(0)
 		v.cleanEnv[i].Store(0)
 	}
 	v.n.Store(0)
+	v.pos.Store(0)
 	v.state.Store(PreviewRecording)
 	return nil
 }
 
 // StopRecording ends the take early.
 func (p *Pipeline) StopRecording() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	v := &p.preview
-	if v.state.CompareAndSwap(PreviewRecording, PreviewReady) && v.n.Load() == 0 {
-		v.state.Store(PreviewEmpty)
+	if v.state.Load() == PreviewRecording {
+		if v.n.Load() == 0 {
+			v.state.Store(PreviewEmpty)
+		} else {
+			v.state.Store(PreviewReady)
+		}
 	}
 }
 
@@ -137,12 +147,14 @@ func (p *Pipeline) PreviewEnvelope(raw, clean []float32) {
 // PlayPreview plays the take on the named output ("" is the system
 // default): the processed audio, or the original when original is true.
 func (p *Pipeline) PlayPreview(output string, original bool) error {
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
 	v := &p.preview
-	p.StopPlayback()
+	p.stopPlayback()
 	if v.state.Load() != PreviewReady {
 		return errors.New("nothing recorded yet")
 	}
-	_, outputs, err := p.Devices()
+	_, outputs, err := p.devices()
 	if err != nil {
 		return err
 	}
@@ -153,8 +165,8 @@ func (p *Pipeline) PlayPreview(output string, original bool) error {
 	v.pos.Store(0)
 	p.SetPreviewOriginal(original)
 	ended := make(chan struct{})
-	var once sync.Once
-	dev, err := malgo.InitDevice(p.ctx.Context, cfg, malgo.DeviceCallbacks{Data: func(out, _ []byte, frames uint32) {
+	finish := sync.OnceFunc(func() { close(ended) })
+	dev, err := malgo.InitDevice(p.ctx.Context, cfg, malgo.DeviceCallbacks{Stop: finish, Data: func(out, _ []byte, frames uint32) {
 		o := floats(out)[:frames]
 		src := v.clean
 		if v.which.Load() == 1 {
@@ -165,23 +177,25 @@ func (p *Pipeline) PlayPreview(output string, original bool) error {
 		clear(o[k:])
 		v.pos.Store(int64(pos + k))
 		if pos+k >= end {
-			once.Do(func() { close(ended) })
+			finish()
 		}
 	}})
 	if err != nil {
 		return fmt.Errorf("open speakers: %w", err)
 	}
-	v.mu.Lock()
-	v.player, v.ended = dev, ended
-	v.mu.Unlock()
+	v.player, v.finish = dev, finish
 	v.state.Store(PreviewPlaying)
 	if err := dev.Start(); err != nil {
-		p.StopPlayback()
+		p.stopPlayback()
 		return fmt.Errorf("play: %w", err)
 	}
 	go func() {
 		<-ended
-		p.stopPlayer(dev)
+		p.devicesMu.Lock()
+		defer p.devicesMu.Unlock()
+		if v.player == dev {
+			p.stopPlayback()
+		}
 	}()
 	return nil
 }
@@ -198,24 +212,18 @@ func (p *Pipeline) SetPreviewOriginal(original bool) {
 
 // StopPlayback stops a playing take.
 func (p *Pipeline) StopPlayback() {
-	v := &p.preview
-	v.mu.Lock()
-	dev := v.player
-	v.mu.Unlock()
-	if dev != nil {
-		p.stopPlayer(dev)
-	}
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
+	p.stopPlayback()
 }
 
-func (p *Pipeline) stopPlayer(dev *malgo.Device) {
+func (p *Pipeline) stopPlayback() {
 	v := &p.preview
-	v.mu.Lock()
-	if v.player != dev {
-		v.mu.Unlock()
+	if v.player == nil {
 		return
 	}
-	v.player = nil
-	v.mu.Unlock()
-	dev.Uninit()
-	v.state.CompareAndSwap(PreviewPlaying, PreviewReady)
+	v.player.Uninit()
+	v.finish() // also release the waiter when stopped before the end
+	v.player, v.finish = nil, nil
+	v.state.Store(PreviewReady)
 }

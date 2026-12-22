@@ -3,7 +3,7 @@
 //
 // A packaged app only gets the microphone, and only shows up under
 // Settings > Privacy & security > Microphone, when its manifest declares
-// <DeviceCapability Name="microphone"/>. The Giode CLI (v0.1.35-alpha.1)
+// <DeviceCapability Name="microphone"/>. The Giode v2 CLI
 // declares runFullTrust alone and has no setting for more, so the release
 // workflow runs this after building:
 //

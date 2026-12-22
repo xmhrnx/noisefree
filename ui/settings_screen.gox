@@ -2,13 +2,12 @@ package ui
 
 import (
 	"context"
-	"net/url"
-	"path/filepath"
 
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/button"
-	"github.com/xmhrnx/giode/components/segmented"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/open"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
 	"github.com/xmhrnx/noisefree/internal/settings"
 )
 
@@ -45,6 +44,7 @@ func newSettingsScreen(a *App) *settingsScreen {
 	s.closeToTray.SetChecked(set.CloseToTray)
 	s.atLogin = giode.Input.Switch("").OnChange(func(on bool) {
 		if err := a.win.SetLaunchAtLogin(on); err != nil {
+			s.atLogin.SetChecked(a.win.LaunchAtLogin())
 			a.toast(giode.ToastError, "Couldn't change start at login: "+err.Error())
 		}
 	})
@@ -59,9 +59,8 @@ func newSettingsScreen(a *App) *settingsScreen {
 	})
 	s.guard.SetChecked(set.ProtectDefaults)
 	s.openFolder = giode.Button("Open folder", secondaryButton()).Icon(icon("external-link", 15, "")).OnClick(func() {
-		u := (&url.URL{Scheme: "file", Path: filepath.ToSlash(a.svc.Dir)}).String()
 		go func() {
-			if err := a.win.OpenURL(context.Background(), u); err != nil {
+			if err := open.Folder(context.Background(), a.win, a.svc.Dir); err != nil {
 				a.win.Post(func() { a.toast(giode.ToastError, err.Error()) })
 			}
 		}()
@@ -84,26 +83,26 @@ func (s *settingsScreen) View() giode.Element {
 	if version == "" {
 		version = "development build"
 	}
-	divider := giode.Divider(giode.Styles{Color: "theme.border"})
-	return giode.Stack(giode.Styles{Gap: 20, Width: -1, MaxWidth: 820},
-		pageHeader("Settings", "Make NoiseFree fit your setup."),
-		section("sun", "Appearance", "Pick a look.", nil,
-			settingRow("Theme", "Dark suits streaming setups; light suits bright rooms.", s.theme)),
-		section("activity", "Performance", "Trade a few milliseconds for even less CPU.", nil,
-			settingRow("Audio buffer", "Larger buffers wake the CPU half as often.", s.buffer)),
-		section("mic", "Virtual microphone", "Let other apps record your clean voice.", nil,
-			settingRow("Use a virtual microphone", "On Linux NoiseFree creates one; on Windows and macOS it uses VB-Cable or BlackHole.", s.vmicOn),
-			divider,
-			settingRow("Keep my speakers and microphone as the defaults",
-				"Virtual cable drivers often make themselves the system default when installed, which silences your computer. NoiseFree switches back to your real devices.", s.guard)),
-		section("monitor", "Window", "How NoiseFree behaves in the background.", nil,
-			settingRow("Keep running in the tray", "Closing the window keeps noise removal running.", s.closeToTray),
-			divider,
-			settingRow("Start at login", "Have clean audio ready before your first call.", s.atLogin)),
-		section("info", "About NoiseFree "+version, "Open-source noise removal for every GPU and CPU.", nil,
-			settingRow("Engines and settings", s.a.svc.Dir, s.openFolder),
-			divider,
-			giode.Text("NoiseFree is built with Giode and Gio. Bundled: RNNoise (BSD-3-Clause, Xiph.Org), miniaudio (public domain), Inter (OFL), Lucide icons (ISC). "+
-				"Downloadable engines keep their own licenses, shown on their cards.", muted)),
-	)
+	divider := <divider style={{Color: "theme.border"}} />
+	return <stack style={{Gap: 20, Width: -1, MaxWidth: 820}}>
+		       {pageHeader("Settings", "Make NoiseFree fit your setup.")}
+		       {section("sun", "Appearance", "Pick a look.", nil,
+			       settingRow("Theme", "Dark suits streaming setups; light suits bright rooms.", s.theme))}
+		       {section("activity", "Performance", "Trade a few milliseconds for even less CPU.", nil,
+			       settingRow("Audio buffer", "Larger buffers wake the CPU half as often.", s.buffer))}
+		       {section("mic", "Virtual microphone", "Let other apps record your clean voice.", nil,
+			       settingRow("Use a virtual microphone", "On Linux NoiseFree creates one; on Windows and macOS it uses VB-Cable or BlackHole.", s.vmicOn),
+			       divider,
+			       settingRow("Keep my speakers and microphone as the defaults",
+				       "Virtual cable drivers often make themselves the system default when installed, which silences your computer. NoiseFree switches back to your real devices.", s.guard))}
+		       {section("monitor", "Window", "How NoiseFree behaves in the background.", nil,
+			       settingRow("Keep running in the tray", "Closing the window keeps noise removal running.", s.closeToTray),
+			       divider,
+			       settingRow("Start at login", "Have clean audio ready before your first call.", s.atLogin))}
+		       {section("info", "About NoiseFree "+version, "Open-source noise removal for every GPU and CPU.", nil,
+			       settingRow("Engines and settings", s.a.svc.Dir, s.openFolder),
+			       divider,
+			       <text style={muted}>{"NoiseFree is built with Giode and Gio. Bundled: RNNoise (BSD-3-Clause, Xiph.Org), miniaudio (public domain), Inter (OFL), Lucide icons (ISC). " +
+				       "Downloadable engines keep their own licenses, shown on their cards."}</text>)}
+	       </stack>
 }

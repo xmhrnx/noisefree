@@ -1,0 +1,23 @@
+package ui
+
+import "github.com/xmhrnx/giode/v2"
+
+// settingRow lays out a labelled control: title and description on the
+// left, the control on the right.
+func settingRow(title, desc string, control giode.Element) giode.Element {
+	return <row style={{Gap: 16, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1}}>
+		       <stack style={{Gap: 2, FlexGrow: 1}}>
+			       <text style={{FontSize: 13.5, FontWeight: giode.FontWeightMedium, Color: "theme.text"}}>{title}</text>
+			       <text style={muted}>{desc}</text>
+		       </stack>
+		       {control}
+	       </row>
+}
+
+// labelled stacks a caption above a full-width control.
+func labelled(label string, control giode.Element) giode.Element {
+	return <stack style={{Gap: 8, Width: -1}}>
+		       <text style={overline}>{label}</text>
+		       {control}
+	       </stack>
+}

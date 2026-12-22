@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/button"
-	"github.com/xmhrnx/giode/components/segmented"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+	"github.com/xmhrnx/giode/v2/ui/components/segmented"
 	"github.com/xmhrnx/noisefree/internal/catalog"
 )
 
@@ -83,23 +83,29 @@ func (s *enginesScreen) View() giode.Element {
 		cards = append(cards, card.View(e))
 	}
 	if len(cards) == 0 {
-		cards = append(cards, giode.Text("No engines match this filter.", muted))
+		cards = append(cards, <text style={muted}>No engines match this filter.</text>)
 	}
 
 	// The Mac App Store build can't download or load other engines.
 	var add giode.Element = s.add
 	if catalog.Sandboxed() {
-		add = giode.Box(giode.Styles{Display: giode.DisplayNone})
+		add = <box style={{Display: giode.DisplayNone}} />
 	}
-	return giode.Stack(giode.Styles{Gap: 20, Width: -1},
-		giode.Row(giode.Styles{Gap: 16, Align: giode.AlignEnd, Wrap: giode.WrapNoWrap, Width: -1},
-			pageHeader("Engines", "Install the noise suppressor that suits your voice and your hardware."),
-			spacer(), add),
-		giode.Row(giode.Styles{Wrap: giode.WrapNoWrap}, s.filter),
-		s.gpuPack(),
-		giode.Row(giode.Styles{Gap: 20, Width: -1, Align: giode.AlignStretch}, cards...),
-		s.dialog.View(),
-	)
+	return <stack style={{Gap: 20, Width: -1}}>
+		       <row style={{Gap: 16, Align: giode.AlignEnd, Wrap: giode.WrapNoWrap, Width: -1}}>
+			       {pageHeader("Engines", "Install the noise suppressor that suits your voice and your hardware.")}
+			       {spacer()}
+			       {add}
+		       </row>
+		       <row style={{Wrap: giode.WrapNoWrap}}>
+			       {s.filter}
+		       </row>
+		       {s.gpuPack()}
+		       <row style={{Gap: 20, Width: -1, Align: giode.AlignStretch}}>
+			       {...cards}
+		       </row>
+		       {s.dialog.View()}
+	       </stack>
 }
 
 func (s *enginesScreen) matches(e catalog.Entry) bool {
@@ -115,25 +121,29 @@ func (s *enginesScreen) matches(e catalog.Entry) bool {
 // gpuPack is the banner offering the GPU runtime where one is needed.
 func (s *enginesScreen) gpuPack() giode.Element {
 	if !catalog.GPUSupported() || !catalog.GPUNeedsPack() {
-		return giode.Box(giode.Styles{Display: giode.DisplayNone})
+		return <box style={{Display: giode.DisplayNone}} />
 	}
 	e, _ := s.a.svc.Store.Get("onnxruntime-gpu")
 	var action giode.Element = s.gpuInstall
 	switch st, busy := s.installing[e.ID]; {
 	case busy:
-		action = giode.Stack(giode.Styles{Gap: 6, Width: 200},
-			giode.Text(st.status, caption),
-			giode.Progress(float32(st.progress), giode.Styles{Color: "theme.primary", Background: track, Height: 6}))
+		action = <stack style={{Gap: 6, Width: 200}}>
+			         <text style={caption}>{st.status}</text>
+			         {giode.Progress(float32(st.progress), giode.Styles{Color: "theme.primary", Background: track, Height: 6})}
+		         </stack>
 	case s.a.svc.Store.Installed(e):
 		action = iconPill("check", "Installed", "theme.success", tintSuccess)
 	}
-	return giode.Row(giode.Styles{Gap: 16, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
-		Padding: giode.UniformInset(20), BorderRadius: 16, BorderWidth: 1, BorderColor: "theme.border",
-		BackgroundGradient: giode.Linear(100, tintPrimaryHi, tintAccent)},
-		giode.Box(giode.Styles{Background: "theme.surface", BorderRadius: 12, Padding: giode.UniformInset(10)},
-			icon("gpu", 24, "theme.primary")),
-		giode.Stack(giode.Styles{Gap: 3, FlexGrow: 1},
-			giode.Text("GPU acceleration pack", h2),
-			giode.Text(fmt.Sprintf("%s. Lets neural engines run on your graphics card. %d MB download.", e.Summary, s.a.svc.Store.DownloadSizeMB(e)), muted)),
-		action)
+	return <row style={{Gap: 16, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
+		       Padding: giode.UniformInset(20), BorderRadius: 16, BorderWidth: 1, BorderColor: "theme.border",
+		       BackgroundGradient: giode.Linear(100, tintPrimaryHi, tintAccent)}}>
+		       <box style={{Background: "theme.surface", BorderRadius: 12, Padding: giode.UniformInset(10)}}>
+			       {icon("gpu", 24, "theme.primary")}
+		       </box>
+		       <stack style={{Gap: 3, FlexGrow: 1}}>
+			       <text style={h2}>GPU acceleration pack</text>
+			       <text style={muted}>{fmt.Sprintf("%s. Lets neural engines run on your graphics card. %d MB download.", e.Summary, s.a.svc.Store.DownloadSizeMB(e))}</text>
+		       </stack>
+		       {action}
+	       </row>
 }

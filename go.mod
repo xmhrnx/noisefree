@@ -5,13 +5,11 @@ go 1.26.6
 require (
 	gioui.org v0.10.2
 	github.com/gen2brain/malgo v0.11.27
-	github.com/xmhrnx/giode v1.0.25-alpha.1
 	github.com/xmhrnx/giode/autoupdate v0.0.0-20261222103513-89cf79e36fe4
+	github.com/xmhrnx/giode/v2 v2.0.35-alpha.1
 	github.com/yalue/onnxruntime_go v1.27.0
-	golang.org/x/sys v0.39.0
+	golang.org/x/sys v0.49.0
 )
-
-require golang.org/x/mod v0.32.0 // indirect
 
 require (
 	fyne.io/systray v1.12.2 // indirect
@@ -23,10 +21,12 @@ require (
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/go-text/typesetting v0.3.4 // indirect
 	github.com/godbus/dbus/v5 v5.1.0 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
 	github.com/yuin/goldmark v1.4.13 // indirect
 	golang.org/x/exp/shiny v0.0.0-20250408133849-7e4ce0ab07d0 // indirect
-	golang.org/x/image v0.26.0 // indirect
-	golang.org/x/net v0.48.0 // indirect
-	golang.org/x/text v0.32.0 // indirect
+	golang.org/x/image v0.45.0 // indirect
+	golang.org/x/mod v0.41.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
 )

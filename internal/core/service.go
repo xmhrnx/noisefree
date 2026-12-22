@@ -6,6 +6,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -21,6 +22,10 @@ type Service struct {
 	Dir   string
 	Store *catalog.Store
 	Pipe  *audio.Pipeline
+
+	// Serialize blocking lifecycle operations without blocking UI reads.
+	lifecycle sync.Mutex
+	saver     sync.WaitGroup
 
 	mu        sync.Mutex
 	set       settings.Settings
@@ -57,17 +62,23 @@ func Open() (*Service, error) {
 	pipe.SetHighPass(set.HighPass)
 	pipe.SetGate(set.Gate, set.GateDB)
 	pipe.SetGain(set.GainDB)
-	go s.autosave()
+	s.saver.Go(s.autosave)
 	if setErr != nil {
 		setErr = fmt.Errorf("settings were reset: %w", setErr)
 	}
 	return s, errors.Join(setErr, storeErr)
 }
 
+// Done is closed when the service begins shutting down.
+func (s *Service) Done() <-chan struct{} { return s.done }
+
 // Close stops audio, removes the virtual microphone and saves settings.
 func (s *Service) Close() {
 	s.closeOnce.Do(func() {
 		close(s.done)
+		s.lifecycle.Lock()
+		defer s.lifecycle.Unlock()
+		s.saver.Wait() // finish any in-flight save before writing the final settings
 		s.Pipe.Close()
 		vmic.Teardown()
 		s.flush()
@@ -85,10 +96,10 @@ func (s *Service) Settings() settings.Settings {
 // shortly after. Device or engine changes need Restart or LoadEngine.
 func (s *Service) Update(fn func(*settings.Settings)) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	fn(&s.set)
 	set := s.set
 	s.dirty = true
-	s.mu.Unlock()
 	s.Pipe.SetEnabled(set.Enabled)
 	s.Pipe.SetHighPass(set.HighPass)
 	s.Pipe.SetGate(set.Gate, set.GateDB)
@@ -121,6 +132,9 @@ func (s *Service) flush() {
 	err := settings.Save(s.Dir, set)
 	s.mu.Lock()
 	s.saveErr = err
+	if err != nil {
+		s.dirty = true // retry on the next tick or at shutdown
+	}
 	s.mu.Unlock()
 }
 
@@ -135,11 +149,23 @@ func (s *Service) SaveError() error {
 // pipeline. It blocks while models load. The returned warning explains a
 // GPU-to-CPU fallback.
 func (s *Service) LoadEngine() (string, error) {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	select {
+	case <-s.done:
+		return "", io.ErrClosedPipe
+	default:
+	}
 	set := s.Settings()
 	e, ok := s.Store.Get(set.Engine)
 	if !ok || !s.Store.Installed(e) {
+		s.mu.Lock()
+		if s.set.Engine == set.Engine {
+			s.set.Engine = "rnnoise"
+			s.dirty = true
+		}
+		s.mu.Unlock()
 		set.Engine = "rnnoise"
-		s.Update(func(st *settings.Settings) { st.Engine = "rnnoise" })
 	}
 	proc, warn, err := s.Store.Open(set.Engine, set.UseGPU)
 	if err != nil {
@@ -148,6 +174,10 @@ func (s *Service) LoadEngine() (string, error) {
 	proc.SetStrength(set.Strength)
 	s.Pipe.SetProcessor(proc)
 	s.mu.Lock()
+	// The slider can move while the model is loading.
+	if set.Strength != s.set.Strength {
+		s.Pipe.SetStrength(s.set.Strength)
+	}
 	s.engine, s.backend, s.warning = set.Engine, proc.Backend(), warn
 	s.mu.Unlock()
 	return warn, nil
@@ -200,6 +230,13 @@ func (s *Service) OutputName() string {
 // Restart (re)opens the audio devices from the settings, setting up the
 // virtual microphone first. It blocks briefly.
 func (s *Service) Restart() error {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	select {
+	case <-s.done:
+		return io.ErrClosedPipe
+	default:
+	}
 	set := s.Settings()
 	if set.VirtualMic {
 		_, outs, _ := s.DeviceNames()

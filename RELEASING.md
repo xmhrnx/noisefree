@@ -7,14 +7,14 @@ the release. The workflow is written by the Giode CLI from `giode.toml`: after
 changing `[ci]` or a store section, run `giode ci -f` instead of editing it,
 then redo the edits listed in the `[ci]` comment of `giode.toml` by hand:
 
-- the two pins: the CLI at `giode-cli/cmd/giode@v0.1.35-alpha.1` instead of
+- the two pins: the CLI at `giode/v2/cli/cmd/giode@v2.0.35-alpha.1` instead of
   `@latest`, and `go-version-file: go.mod` instead of `go-version: stable`;
 - the Windows job's **MSIX microphone capability** step
   (`go run ./internal/cmd/msixmic dist/windows/*.msix`);
 - the macOS job's **Build** step running `.github/scripts/macos-dmg.sh` instead
   of `giode build $release dmg`.
 
-The last two work around what CLI v0.1.35-alpha.1 can't express yet: the MSIX
+The last two work around what CLI v2.0.35-alpha.1 can't express yet: the MSIX
 manifest declares only `runFullTrust`, and Developer ID builds are signed with
 Go's entitlements alone, so the hardened runtime would block the microphone.
 

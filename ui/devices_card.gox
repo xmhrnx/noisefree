@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/button"
-	"github.com/xmhrnx/giode/components/dropdown"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
 	"github.com/xmhrnx/noisefree/internal/settings"
 )
 
@@ -90,7 +90,7 @@ func (c *devicesCard) View(st giode.Styles) giode.Element {
 	kids := []giode.Element{
 		labelled("Microphone", c.input),
 		labelled("Send clean audio to", c.output),
-		giode.Divider(giode.Styles{Color: "theme.border"}),
+		<divider style={{Color: "theme.border"}} />,
 		settingRow("Hear yourself", "Play the cleaned audio to your headphones.", c.monitorOn),
 	}
 	if c.a.svc.Settings().Monitor {

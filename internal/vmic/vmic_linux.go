@@ -1,6 +1,7 @@
 package vmic
 
 import (
+	"fmt"
 	"os/exec"
 	"strings"
 	"sync"
@@ -21,30 +22,44 @@ var (
 	modules []string
 )
 
-func setup(outputs []string) Status {
+func setup(_ []string) Status {
 	st := Status{OutputMatch: outputDesc, MicName: micDesc, Managed: true}
 	if _, err := exec.LookPath("pactl"); err != nil {
 		st.Help = "Install pactl (pulseaudio-utils or pipewire-pulse) so NoiseFree can create its virtual microphone."
 		return st
 	}
-	if find(outputs, outputDesc) != "" || loaded(sinkName) {
-		st.Ready = true
-		return st
-	}
 	mu.Lock()
 	defer mu.Unlock()
-	sink, err := pactl("load-module", "module-null-sink", "sink_name="+sinkName, "rate=48000", "channels=1",
-		`sink_properties='device.description="`+outputDesc+`"'`)
+	// A sink alone is only a playback device. If an earlier run left
+	// one behind, reuse it and restore its missing microphone.
+	var sink string
+	if loaded("sinks", sinkName) {
+		if loaded("sources", sourceName) {
+			st.Ready = true
+			return st
+		}
+	} else {
+		var err error
+		sink, err = pactl("load-module", "module-null-sink", "sink_name="+sinkName, "rate=48000", "channels=1",
+			`sink_properties='device.description="`+outputDesc+`"'`)
+		if err != nil {
+			st.Help = "Couldn't create the virtual output: " + err.Error()
+			return st
+		}
+	}
+	src, err := pactl("load-module", "module-remap-source", "master="+sinkName+".monitor", "source_name="+sourceName,
+		`source_properties='device.description="`+micDesc+`"'`)
 	if err != nil {
+		if sink != "" {
+			_, _ = pactl("unload-module", sink)
+		}
 		st.Help = "Couldn't create the virtual microphone: " + err.Error()
 		return st
 	}
-	modules = append(modules, sink)
-	src, err := pactl("load-module", "module-remap-source", "master="+sinkName+".monitor", "source_name="+sourceName,
-		`source_properties='device.description="`+micDesc+`"'`)
-	if err == nil {
-		modules = append(modules, src)
+	if sink != "" {
+		modules = append(modules, sink)
 	}
+	modules = append(modules, src)
 	st.Ready = true
 	return st
 }
@@ -58,27 +73,30 @@ func teardown() {
 	modules = nil
 }
 
-func loaded(name string) bool {
-	out, err := pactl("list", "short", "sinks")
-	return err == nil && strings.Contains(out, name)
+func loaded(kind, name string) bool {
+	out, err := pactl("list", "short", kind)
+	if err != nil {
+		return false
+	}
+	for line := range strings.SplitSeq(out, "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 && fields[1] == name {
+			return true
+		}
+	}
+	return false
 }
 
 func pactl(args ...string) (string, error) {
-	out, err := exec.Command("pactl", args...).CombinedOutput()
+	cmd := exec.Command("pactl", args...)
+	// endpoints parses the English field names. Keep diagnostics out of
+	// stdout so a warning cannot become part of a module ID.
+	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
+	out, err := cmd.Output()
 	if err != nil {
-		return "", &pactlError{strings.TrimSpace(string(out)), err}
+		if exit, ok := err.(*exec.ExitError); ok && len(exit.Stderr) > 0 {
+			return "", fmt.Errorf("%s: %w", strings.TrimSpace(string(exit.Stderr)), err)
+		}
+		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-type pactlError struct {
-	out string
-	err error
-}
-
-func (e *pactlError) Error() string {
-	if e.out != "" {
-		return e.out
-	}
-	return e.err.Error()
 }

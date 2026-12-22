@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
 	"github.com/xmhrnx/noisefree/internal/dsp"
 )
 
@@ -55,36 +55,38 @@ func (t *powerToggle) content(s giode.PressState) giode.Element {
 	if on {
 		glyph = "#FFFFFF"
 	}
-	ring := giode.Canvas(giode.Styles{Width: size, Height: size}, func(p *giode.Painter) {
-		c := float32(size) / 2
-		if on { // soft halo, breathing with the voice
-			for i, col := range haloColors {
-				p.Circle(c, c, c-4-float32(2-i)*7+lvl*6, col)
-			}
-		}
-		disc := discOff
-		switch {
-		case on && s.Hovered:
-			disc = discOnHover
-		case on:
-			disc = discOn
-		case s.Hovered:
-			disc = discOffHover
-		}
-		p.Circle(c, c, c-26, disc)
-		if !on {
-			p.Arc(c, c, c-20, 5, 0, 360, track)
-			return
-		}
-		sweep := float32(360) / ringSegments
-		for i := 0; i < ringSegments; i++ {
-			p.Arc(c, c, c-20, 5, float32(i)*sweep, sweep+0.8, ringColors[i])
-		}
-	})
-	return giode.Box(giode.Styles{Width: size, Height: size},
-		ring,
-		giode.Box(giode.Styles{Position: giode.PositionAbsolute, Top: size/2 - 22, Left: size/2 - 22},
-			icon("power", 44, glyph)))
+	ring := <canvas style={{Width: size, Height: size}} draw={func(p *giode.Painter) {
+		        c := float32(size) / 2
+		        if on { // soft halo, breathing with the voice
+			        for i, col := range haloColors {
+				        p.Circle(c, c, c-4-float32(2-i)*7+lvl*6, col)
+			        }
+		        }
+		        disc := discOff
+		        switch {
+		        case on && s.Hovered:
+			        disc = discOnHover
+		        case on:
+			        disc = discOn
+		        case s.Hovered:
+			        disc = discOffHover
+		        }
+		        p.Circle(c, c, c-26, disc)
+		        if !on {
+			        p.Arc(c, c, c-20, 5, 0, 360, track)
+			        return
+		        }
+		        sweep := float32(360) / ringSegments
+		        for i := 0; i < ringSegments; i++ {
+			        p.Arc(c, c, c-20, 5, float32(i)*sweep, sweep+0.8, ringColors[i])
+		        }
+	        }} />
+	return <box style={{Width: size, Height: size}}>
+		       {ring}
+		       <box style={{Position: giode.PositionAbsolute, Top: size/2 - 22, Left: size/2 - 22}}>
+			       {icon("power", 44, glyph)}
+		       </box>
+	       </box>
 }
 
 // View lays the toggle out.

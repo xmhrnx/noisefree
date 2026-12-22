@@ -5,8 +5,9 @@ import (
 	_ "embed"
 	"strings"
 
-	"github.com/xmhrnx/giode"
 	"github.com/xmhrnx/giode/autoupdate"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/system/notification"
 )
 
 // The release workflow records the exact tag, including any fourth
@@ -18,6 +19,6 @@ var tag string
 func Config(app *giode.App) autoupdate.Config {
 	return autoupdate.Config{
 		Repo: "noisefree", Name: "NoiseFree", Version: strings.TrimSpace(tag),
-		Notify: func(message string) { _ = app.Notify("NoiseFree", message) },
+		Notify: func(message string) { _ = notification.Notify(app, "NoiseFree", message) },
 	}
 }

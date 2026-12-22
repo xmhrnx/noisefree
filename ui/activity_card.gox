@@ -1,0 +1,44 @@
+package ui
+
+import "github.com/xmhrnx/giode/v2"
+
+// activityCard shows the live waveform and the input and output meters.
+type activityCard struct {
+	a     *App
+	graph historyGraph
+}
+
+// View lays out the card.
+func (c *activityCard) View(st giode.Styles) giode.Element {
+	live := c.a.live()
+	p := c.a.svc.Pipe
+	legend := <row style={{Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+		          {legendDot(track, "Raw")}
+		          {legendDot("theme.primary", "Clean")}
+	          </row>
+	return <box style={st}>
+		       <row style={{Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+			       <box style={{Background: tintPrimary, BorderRadius: 10, Padding: giode.UniformInset(8)}}>
+				       {icon("audio-waveform", 18, "theme.primary")}
+			       </box>
+			       <stack style={{Gap: 2, FlexGrow: 1}}>
+				       <text style={h2}>Live activity</text>
+				       <text style={muted}>Your raw microphone against what others hear.</text>
+			       </stack>
+			       {legend}
+		       </row>
+		       <box style={{Width: -1, Background: raised, BorderRadius: 12, Padding: giode.UniformInset(12),
+			       BorderWidth: 1, BorderColor: "theme.border"}}>
+			       {c.graph.View(112)}
+		       </box>
+		       {levelMeter("Microphone", p.In.RMS(), p.In.Peak(), live)}
+		       {levelMeter("Output", p.Out.RMS(), p.Out.Peak(), live)}
+	       </box>
+}
+
+func legendDot(color, label string) giode.Element {
+	return <row style={{Gap: 6, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap}}>
+		       <box style={{Width: 8, Height: 8, BorderRadius: 4, Background: color}} />
+		       <text style={caption}>{label}</text>
+	       </row>
+}

@@ -14,7 +14,7 @@ func buildTestPlugin(t *testing.T) string {
 	out := filepath.Join(t.TempDir(), "gain.so")
 	cmd := exec.Command("cc", "-shared", "-fPIC", "-o", out, "testdata/gain.c")
 	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("no C compiler: %v %s", err, b)
+		t.Fatalf("build test plugin: %v %s", err, b)
 	}
 	return out
 }
@@ -49,5 +49,25 @@ func TestHostRunsPlugin(t *testing.T) {
 func TestMissingLabel(t *testing.T) {
 	if _, err := Open(buildTestPlugin(t), "nope", 48000, 64); err == nil {
 		t.Fatal("expected an error for a missing label")
+	}
+}
+
+func TestOpenInvalidAudioParameters(t *testing.T) {
+	path := buildTestPlugin(t)
+	for _, tt := range []struct {
+		name        string
+		rate, block int
+	}{
+		{"zero block", 48000, 0},
+		{"negative block", 48000, -1},
+		{"zero sample rate", 0, 64},
+		{"negative sample rate", -1, 64},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if p, err := Open(path, "", tt.rate, tt.block); err == nil {
+				p.Close()
+				t.Fatal("accepted invalid audio parameters")
+			}
+		})
 	}
 }

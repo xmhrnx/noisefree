@@ -3,7 +3,7 @@ package ui
 import (
 	"fmt"
 
-	"github.com/xmhrnx/giode"
+	"github.com/xmhrnx/giode/v2"
 )
 
 // heroCard holds the power toggle and the live statistics.
@@ -43,14 +43,16 @@ func (h *heroCard) View(st giode.Styles) giode.Element {
 	if len(backend) > 3 && backend[:3] == "GPU" {
 		backendIcon, backendTint, backendColor = "gpu", tintPrimary, "theme.primary"
 	}
-	return giode.Box(st,
-		h.power.View(),
-		giode.Stack(giode.Styles{Gap: 4, Align: giode.AlignCenter},
-			giode.Text(title, giode.Styles{FontSize: 18, FontWeight: giode.FontWeightBold, Color: "theme.text"}),
-			giode.Text(sub, giode.Styles{FontSize: 13, Color: "theme.muted", TextAlign: giode.TextAlignCenter, MaxWidth: 300})),
-		giode.Row(giode.Styles{Gap: 8, Width: -1, Wrap: giode.WrapNoWrap},
-			statTile(backendIcon, "Runs on", backend, backendColor, backendTint),
-			statTile("timer", "Latency", latency, "theme.success", tintSuccess),
-			statTile("gauge", "Load", load, "theme.warning", tintWarning)),
-	)
+	return <box style={st}>
+		       {h.power.View()}
+		       <stack style={{Gap: 4, Align: giode.AlignCenter}}>
+			       <text style={{FontSize: 18, FontWeight: giode.FontWeightBold, Color: "theme.text"}}>{title}</text>
+			       <text style={{FontSize: 13, Color: "theme.muted", TextAlign: giode.TextAlignCenter, MaxWidth: 300}}>{sub}</text>
+		       </stack>
+		       <row style={{Gap: 8, Width: -1, Wrap: giode.WrapNoWrap}}>
+			       {statTile(backendIcon, "Runs on", backend, backendColor, backendTint)}
+			       {statTile("timer", "Latency", latency, "theme.success", tintSuccess)}
+			       {statTile("gauge", "Load", load, "theme.warning", tintWarning)}
+		       </row>
+	       </box>
 }

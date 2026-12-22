@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/xmhrnx/giode/components/titlebar"
+import "github.com/xmhrnx/giode/v2/ui/components/titlebar"
 
 const useCustomTitleBar = true
 

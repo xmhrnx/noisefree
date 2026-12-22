@@ -29,17 +29,10 @@ func (s *Store) Install(ctx context.Context, id string, progress Progress) error
 	if !ok {
 		return fmt.Errorf("unknown engine %q", id)
 	}
-	plan := []Entry{}
-	for _, r := range e.Requires {
-		re, ok := s.Get(r)
-		if !ok {
-			return fmt.Errorf("%s needs %q, which isn't in the catalog", e.Name, r)
-		}
-		if !s.Installed(re) {
-			plan = append(plan, re)
-		}
+	plan, err := s.installPlan(e, true)
+	if err != nil {
+		return err
 	}
-	plan = append(plan, e)
 	for i, p := range plan {
 		step := func(f float64, status string) {
 			progress((float64(i)+f)/float64(len(plan)), status)
@@ -50,6 +43,46 @@ func (s *Store) Install(ctx context.Context, id string, progress Progress) error
 	}
 	progress(1, "Installed")
 	return nil
+}
+
+// installPlan orders missing dependencies before their dependents, visiting
+// shared requirements once. Explicit installation refreshes the root even
+// if it already has a receipt.
+func (s *Store) installPlan(root Entry, refresh bool) ([]Entry, error) {
+	var plan []Entry
+	done := make(map[string]bool)
+	var visit func(Entry) error
+	visit = func(e Entry) error {
+		if e.Builtin {
+			return nil
+		}
+		if complete, seen := done[e.ID]; seen {
+			if !complete {
+				return fmt.Errorf("circular engine dependency at %q", e.ID)
+			}
+			return nil
+		}
+		done[e.ID] = false
+		for _, id := range e.Requires {
+			dep, ok := s.Get(id)
+			if !ok {
+				return fmt.Errorf("%s needs %q, which isn't in the catalog", e.Name, id)
+			}
+			if err := visit(dep); err != nil {
+				return err
+			}
+		}
+		done[e.ID] = true
+		_, err := os.Stat(filepath.Join(s.EngineDir(e.ID), "receipt.json"))
+		if err != nil || (refresh && e.ID == root.ID) {
+			plan = append(plan, e)
+		}
+		return nil
+	}
+	if err := visit(root); err != nil {
+		return nil, err
+	}
+	return plan, nil
 }
 
 func (s *Store) installOne(ctx context.Context, e Entry, progress Progress) error {

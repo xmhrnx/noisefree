@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/xmhrnx/giode"
+import "github.com/xmhrnx/giode/v2"
 
 // navItem is one sidebar entry.
 type navItem struct {
@@ -28,10 +28,11 @@ func (n *navItem) content(s giode.PressState) giode.Element {
 	if n.active() {
 		iconColor = "theme.primary"
 	}
-	return giode.Row(giode.Styles{Width: -1, Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap,
-		Background: bg, BorderRadius: 10, Padding: giode.SymmetricInset(12, 10)},
-		icon(n.icon, 18, iconColor),
-		giode.Text(n.label, giode.Styles{FontSize: 13.5, FontWeight: weight, Color: fg}))
+	return <row style={{Width: -1, Gap: 12, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap,
+		       Background: bg, BorderRadius: 10, Padding: giode.SymmetricInset(12, 10)}}>
+		       {icon(n.icon, 18, iconColor)}
+		       <text style={{FontSize: 13.5, FontWeight: weight, Color: fg}}>{n.label}</text>
+	       </row>
 }
 
 // View lays the item out.

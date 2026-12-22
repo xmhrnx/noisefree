@@ -16,28 +16,34 @@ func TestPreviewRecordsAndPlays(t *testing.T) {
 	if os.Getenv("NOISEFREE_TEST_PULSE") == "" {
 		t.Skip("set NOISEFREE_TEST_PULSE=1 with a PulseAudio server running")
 	}
-	sink, err := exec.Command("pactl", "load-module", "module-null-sink", "sink_name=preview_src", "rate=48000", "channels=1").Output()
+	sink, err := exec.Command("pactl", "load-module", "module-null-sink", "sink_name=preview_src", "rate=48000", "channels=1",
+		`sink_properties='device.description="Preview Source"'`).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer exec.Command("pactl", "unload-module", string(bytes.TrimSpace(sink))).Run()
-	play := exec.Command("pacat", "--playback", "-d", "preview_src", "--format=float32le", "--rate=48000", "--channels=1")
-	play.Stdin = bytes.NewReader(noise(48000 * 10))
-	if err := play.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer play.Process.Kill()
+	playNoise(t, "preview_src")
 
 	p, err := New()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.Close()
-	proc, _ := engine.NewRNNoise()
+	proc, err := engine.NewRNNoise()
+	if err != nil {
+		t.Fatal(err)
+	}
 	p.SetProcessor(proc)
-	if err := p.Start(Config{Input: "Monitor of Null Output"}); err != nil {
-		inputs, _, _ := p.Devices()
-		t.Fatalf("%v (inputs %v)", err, inputs)
+	inputs, _, err := p.Devices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := FindOutput(inputs, "Monitor of Preview Source")
+	if in == "" {
+		t.Fatal("preview source monitor missing")
+	}
+	if err := p.Start(Config{Input: in}); err != nil {
+		t.Fatal(err)
 	}
 	time.Sleep(3 * time.Second) // let the devices start streaming
 	if err := p.StartRecording(); err != nil {
@@ -60,11 +66,19 @@ func TestPreviewRecordsAndPlays(t *testing.T) {
 	if r == 0 || c >= r {
 		t.Fatalf("envelope raw %.3f, clean %.3f: want a recording with less noise after processing", r, c)
 	}
-	if err := p.PlayPreview("", false); err != nil {
+	if err := p.PlayPreview("", true); err != nil {
 		t.Fatal(err)
 	}
 	if p.PreviewState() != PreviewPlaying {
 		t.Fatal("not playing")
+	}
+	// Ending a take early must release its waiter and allow immediate replay.
+	p.StopPlayback()
+	if p.PreviewState() != PreviewReady {
+		t.Fatal("stopped take is not ready")
+	}
+	if err := p.PlayPreview("", false); err != nil {
+		t.Fatal(err)
 	}
 	deadline := time.Now().Add(time.Duration(rec*float64(time.Second)) + 2*time.Second)
 	for p.PreviewState() == PreviewPlaying && time.Now().Before(deadline) {

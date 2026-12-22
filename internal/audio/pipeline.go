@@ -4,6 +4,7 @@ package audio
 
 import (
 	"fmt"
+	"io"
 	"math"
 	"strings"
 	"sync"
@@ -34,7 +35,10 @@ type Config struct {
 // Pipeline is the running audio graph. Its exported setters are safe to
 // call from any goroutine.
 type Pipeline struct {
-	ctx *malgo.AllocatedContext
+	// Serialize device creation, enumeration and teardown. Audio callbacks
+	// must never take this lock: Uninit waits for them to finish.
+	devicesMu sync.Mutex
+	ctx       *malgo.AllocatedContext
 
 	mu       sync.Mutex // guards everything the audio callback touches below
 	dev, mon *malgo.Device
@@ -75,8 +79,13 @@ func New() (*Pipeline, error) {
 
 // Close stops audio and releases the backend.
 func (p *Pipeline) Close() {
-	p.StopPlayback()
-	p.Stop()
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
+	if p.ctx == nil {
+		return
+	}
+	p.stopPlayback()
+	p.stop()
 	p.mu.Lock()
 	if p.proc != nil {
 		p.proc.Close()
@@ -85,10 +94,20 @@ func (p *Pipeline) Close() {
 	p.mu.Unlock()
 	_ = p.ctx.Uninit()
 	p.ctx.Free()
+	p.ctx = nil
 }
 
 // Devices lists the inputs and outputs, refreshed on every call.
 func (p *Pipeline) Devices() (inputs, outputs []Device, err error) {
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
+	return p.devices()
+}
+
+func (p *Pipeline) devices() (inputs, outputs []Device, err error) {
+	if p.ctx == nil {
+		return nil, nil, io.ErrClosedPipe
+	}
 	list := func(kind malgo.DeviceType) ([]Device, error) {
 		infos, err := p.ctx.Devices(kind)
 		if err != nil {
@@ -133,8 +152,10 @@ func pick(devs []Device, name string) unsafe.Pointer {
 // Start opens the devices in cfg and begins processing. A running pipeline
 // is restarted.
 func (p *Pipeline) Start(cfg Config) error {
-	p.Stop()
-	inputs, outputs, err := p.Devices()
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
+	p.stop()
+	inputs, outputs, err := p.devices()
 	if err != nil {
 		return err
 	}
@@ -194,6 +215,12 @@ func (p *Pipeline) Start(cfg Config) error {
 
 // Stop closes the devices; the processor stays loaded.
 func (p *Pipeline) Stop() {
+	p.devicesMu.Lock()
+	defer p.devicesMu.Unlock()
+	p.stop()
+}
+
+func (p *Pipeline) stop() {
 	p.mu.Lock()
 	dev, mon := p.dev, p.mon
 	p.dev, p.mon = nil, nil
@@ -309,9 +336,10 @@ func (p *Pipeline) process(out, in []byte, frames uint32) {
 		clear(o)
 	}
 	p.In.Measure(o)
-	p.preview.keepRaw(o)
-
+	// A take must start and end between blocks so the raw and processed
+	// samples belong to the same recording.
 	p.mu.Lock()
+	p.preview.keepRaw(o)
 	if p.highPass.Load() {
 		p.hp.Process(o)
 	}
@@ -327,7 +355,6 @@ func (p *Pipeline) process(out, in []byte, frames uint32) {
 		p.gate.Process(o)
 	}
 	mon := p.monitor
-	p.mu.Unlock()
 
 	if g := math.Float32frombits(p.gain.Load()); g != 1 {
 		for k, v := range o {
@@ -336,6 +363,7 @@ func (p *Pipeline) process(out, in []byte, frames uint32) {
 	}
 	p.Out.Measure(o)
 	p.preview.record(o)
+	p.mu.Unlock()
 	if mon != nil {
 		mon.write(o)
 	}

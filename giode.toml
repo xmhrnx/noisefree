@@ -1,5 +1,5 @@
 # giode.toml configures how the giode CLI builds this app.
-# Reference: https://github.com/xmhrnx/giode-cli#giodetoml
+# Reference: https://github.com/xmhrnx/giode/tree/main/cli
 
 [app]
 name = "NoiseFree"
@@ -78,10 +78,13 @@ license = "Apache-2.0"       # SPDX, for .deb, .rpm and AppStream
 tracking = false
 
 # GitHub Actions: giode ci writes .github/workflows/release.yml from this.
-# After `giode ci -f`, redo these edits by hand (CLI v0.1.35-alpha.1):
-# - pin `go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1`
+# After `giode ci -f`, redo these edits by hand (CLI v2.0.35-alpha.1):
+# - pin `go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1`
 #   (instead of @latest) and use `go-version-file: go.mod` (instead of
 #   `go-version: stable`) in every job;
+# - install the CLI in the test job too, keep write access limited to publish,
+#   fail on missing packages and install NSIS with pacboy in MSYS2;
+# - embed the release tag in internal/selfupdate/release.txt for all three desktop builds;
 # - windows job: after the build, run `go run ./internal/cmd/msixmic
 #   dist/windows/*.msix` (the MSIX's microphone capability);
 # - macos job: build the signed .dmg with .github/scripts/macos-dmg.sh,
@@ -89,5 +92,5 @@ tracking = false
 #   runtime blocks the microphone without device.audio-input).
 [ci]
 trigger = "release"                    # build only when a GitHub release is published
-test = "go vet ./... && go test ./..."
+test = "giode fmt -check . && giode test -vet=all ./..."
 windows_msys2 = true                   # cgo (miniaudio, RNNoise, LADSPA host) builds natively in MSYS2

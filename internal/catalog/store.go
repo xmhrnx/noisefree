@@ -86,6 +86,13 @@ func readManifest(path string) (Entry, error) {
 	return e, validate(e)
 }
 
+// Engine files are installed side by side with a store-owned receipt.
+// Require a single file name on every target, including Windows.
+func validFileName(name string) bool {
+	return filepath.IsLocal(name) && name != "." && !strings.ContainsAny(name, `/\:`) &&
+		!strings.ContainsRune(name, 0) && !strings.EqualFold(name, "receipt.json")
+}
+
 func validate(e Entry) error {
 	switch {
 	case e.ID == "" || strings.ContainsAny(e.ID, `/\.: `):
@@ -94,8 +101,21 @@ func validate(e Entry) error {
 		return errors.New("missing name")
 	case e.Kind == KindLADSPA && (e.Plugin == nil || e.Plugin.File == ""):
 		return errors.New("ladspa engines need plugin.file")
+	case e.Kind == KindLADSPA && !validFileName(e.Plugin.File):
+		return fmt.Errorf("invalid plugin file %q", e.Plugin.File)
+	case e.Kind == KindLADSPA && e.Plugin.LatencySamples < 0:
+		return errors.New("plugin latency must be nonnegative")
 	case e.Kind != KindLADSPA && e.Kind != KindDTLN && e.Kind != KindRuntime:
 		return fmt.Errorf("kind %q can't be installed from a manifest", e.Kind)
+	}
+	for _, downloads := range e.Downloads {
+		for _, d := range downloads {
+			for _, pick := range d.Pick {
+				if !validFileName(pick.As) {
+					return fmt.Errorf("invalid download file name %q", pick.As)
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -124,18 +144,8 @@ func (s *Store) EngineDir(id string) string { return filepath.Join(s.Dir, "engin
 
 // Installed reports whether the entry (and everything it requires) is ready.
 func (s *Store) Installed(e Entry) bool {
-	if e.Builtin {
-		return true
-	}
-	if _, err := os.Stat(filepath.Join(s.EngineDir(e.ID), "receipt.json")); err != nil {
-		return false
-	}
-	for _, r := range e.Requires {
-		if re, ok := s.Get(r); !ok || !s.Installed(re) {
-			return false
-		}
-	}
-	return true
+	plan, err := s.installPlan(e, false)
+	return err == nil && len(plan) == 0
 }
 
 // InstalledVersion returns the version recorded at install time.
@@ -152,15 +162,15 @@ func (s *Store) InstalledVersion(id string) string {
 // DownloadSizeMB estimates what installing e downloads on this computer,
 // including requirements that aren't installed yet.
 func (s *Store) DownloadSizeMB(e Entry) int {
-	total := 0
-	if d, ok := e.DownloadsHere(); ok {
-		for _, f := range d {
-			total += f.SizeMB
-		}
+	plan, err := s.installPlan(e, true)
+	if err != nil {
+		return 0
 	}
-	for _, r := range e.Requires {
-		if re, ok := s.Get(r); ok && !s.Installed(re) {
-			total += s.DownloadSizeMB(re)
+	total := 0
+	for _, entry := range plan {
+		downloads, _ := entry.DownloadsHere()
+		for _, f := range downloads {
+			total += f.SizeMB
 		}
 	}
 	return total
@@ -194,6 +204,7 @@ func (s *Store) AddManifest(data []byte) (Entry, error) {
 	if err := json.Unmarshal(data, &e); err != nil {
 		return e, fmt.Errorf("not an engine manifest: %w", err)
 	}
+	e.User, e.Builtin = true, false
 	if err := validate(e); err != nil {
 		return e, err
 	}

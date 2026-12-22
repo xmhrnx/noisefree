@@ -1,11 +1,11 @@
 package ui
 
 import (
-	"github.com/xmhrnx/giode"
-	"github.com/xmhrnx/giode/components/button"
-	"github.com/xmhrnx/giode/components/dropdown"
-	"github.com/xmhrnx/giode/components/slider"
-	"github.com/xmhrnx/giode/components/toggle"
+	"github.com/xmhrnx/giode/v2"
+	"github.com/xmhrnx/giode/v2/ui/components/button"
+	"github.com/xmhrnx/giode/v2/ui/components/dropdown"
+	"github.com/xmhrnx/giode/v2/ui/components/slider"
+	"github.com/xmhrnx/giode/v2/ui/components/toggle"
 	"github.com/xmhrnx/noisefree/internal/catalog"
 	"github.com/xmhrnx/noisefree/internal/settings"
 )
@@ -31,7 +31,7 @@ func newSuppressionCard(a *App) *suppressionCard {
 	c := &suppressionCard{a: a}
 	set := a.svc.Settings()
 	c.engine = giode.Input.Select(fieldStyle).OnChange(func(i int) {
-		if i < len(c.ids) {
+		if i >= 0 && i < len(c.ids) {
 			id := c.ids[i]
 			a.svc.Update(func(s *settings.Settings) { s.Engine = id })
 			a.applyEngine()
@@ -47,9 +47,9 @@ func newSuppressionCard(a *App) *suppressionCard {
 	c.gpu.SetChecked(set.UseGPU)
 	c.gpu.Disabled(!catalog.GPUSupported())
 	c.more = giode.Button("Get more engines", secondaryButton()).Icon(icon("download", 15, "")).
-		OnClick(func() { a.page = pageEngines })
+		OnClick(func() { a.navigate(pageEngines) })
 	c.getPack = giode.Button("Get pack", secondaryButton()).OnClick(func() {
-		a.page = pageEngines
+		a.navigate(pageEngines)
 		a.engines.install("onnxruntime-gpu")
 	})
 	c.refresh()
@@ -95,23 +95,28 @@ func (c *suppressionCard) View(st giode.Styles) giode.Element {
 	}
 	kids := []giode.Element{
 		labelled("Engine", c.engine),
-		giode.Stack(giode.Styles{Gap: 10, Width: -1},
-			giode.Row(giode.Styles{Wrap: giode.WrapNoWrap, Align: giode.AlignCenter},
-				giode.Text("Strength", overline), spacer(),
-				giode.Text(percent(set.Strength), giode.Styles{FontSize: 13, FontWeight: giode.FontWeightSemiBold, Color: "theme.primary"})),
-			c.strength,
-			giode.Text(e.Summary, muted)),
-		giode.Divider(giode.Styles{Color: "theme.border"}),
+		<stack style={{Gap: 10, Width: -1}}>
+			<row style={{Wrap: giode.WrapNoWrap, Align: giode.AlignCenter}}>
+				<text style={overline}>Strength</text>
+				{spacer()}
+				<text style={{FontSize: 13, FontWeight: giode.FontWeightSemiBold, Color: "theme.primary"}}>{percent(set.Strength)}</text>
+			</row>
+			{c.strength}
+			<text style={muted}>{e.Summary}</text>
+		</stack>,
+		<divider style={{Color: "theme.border"}} />,
 		settingRow("GPU acceleration", gpuDesc, c.gpu),
 	}
 	if _, _, warn := c.a.svc.ActiveEngine(); warn != "" {
 		row := []giode.Element{icon("circle-alert", 15, "theme.warning"),
-			giode.Text(warn, giode.Styles{FontSize: 12.5, Color: "theme.text", FlexGrow: 1})}
+			<text style={{FontSize: 12.5, Color: "theme.text", FlexGrow: 1}}>{warn}</text>}
 		if c.packMissing() {
 			row = append(row, c.getPack)
 		}
-		kids = append(kids, giode.Row(giode.Styles{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
-			Background: tintWarning, BorderRadius: 10, Padding: giode.SymmetricInset(12, 8)}, row...))
+		kids = append(kids, <row style={{Gap: 8, Align: giode.AlignCenter, Wrap: giode.WrapNoWrap, Width: -1,
+			                    Background: tintWarning, BorderRadius: 10, Padding: giode.SymmetricInset(12, 8)}}>
+			                    {...row}
+		                    </row>)
 	}
 	return sectionStyled(st, "sparkles", "Noise removal", "Choose how your voice is cleaned.", c.more, kids...)
 }

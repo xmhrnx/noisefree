@@ -1,14 +1,14 @@
 # Written by giode ci from giode.toml; rerun giode ci -f after changing
 # [ci] there rather than editing this file.
 # Builds when a GitHub release is published and adds the files to it.
-name: release
+name: Desktop release
 
 on:
   release:
     types: [published]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   # A four-part tag (v1.4.2.7) also sets the build number.
@@ -20,17 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
-      - name: Test (giode.toml ci.test)
+      - run: go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1
+      - name: Check GOX formatting, vet and test
         run: |
-          go vet ./... && go test ./...
+          giode fmt -check . && giode test -vet=all ./...
 
   linux:
     needs: test
@@ -39,45 +40,32 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-latest
-            primary: true
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Embed release tag for automatic updates
         shell: bash
         env:
           UPDATE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: printf '%s\n' "$UPDATE_TAG" > internal/selfupdate/release.txt
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev nsis osslsigncode
-          go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1
-      - name: Signing keys
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore; fi
-          if [ -n "$WINDOWS_CERT_BASE64" ]; then echo "$WINDOWS_CERT_BASE64" | base64 -d > codesign.pfx; fi
+          sudo apt-get install -y gcc pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
+          go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1
       - name: Build Linux packages
         run: giode build deb rpm
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
-          if-no-files-found: ignore
+          if-no-files-found: error
           path: |
             dist/linux/*.deb
             dist/linux/*.rpm
-            dist/windows/*.exe
-            dist/windows/*.msix
-            dist/android/*.apk
-            dist/android/*.aab
-            dist/android/native-debug-symbols.zip
 
   macos:
     needs: test
@@ -90,16 +78,16 @@ jobs:
       MACOS_INSTALLER_CERT_BASE64: ${{ secrets.MACOS_INSTALLER_CERT_BASE64 }}
       MACOS_PROFILE_BASE64: ${{ secrets.MACOS_PROFILE_BASE64 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Embed release tag for automatic updates
         shell: bash
         env:
           UPDATE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: printf '%s\n' "$UPDATE_TAG" > internal/selfupdate/release.txt
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1
+      - run: go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1
       - name: Signing certificate
         if: env.MACOS_CERT_BASE64 != ''
         env:
@@ -149,7 +137,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          if-no-files-found: ignore
+          if-no-files-found: error
           path: |
             dist/macos/*.dmg
             dist/macos/appstore/*.pkg
@@ -163,7 +151,6 @@ jobs:
             runner: windows-latest
             msystem: MINGW64
             cc: gcc
-            choco_nsis: false
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -171,13 +158,13 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Embed release tag for automatic updates
         shell: bash
         env:
           UPDATE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: printf '%s\n' "$UPDATE_TAG" > internal/selfupdate/release.txt
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - uses: msys2/setup-msys2@v2
@@ -187,12 +174,8 @@ jobs:
           pacboy: >-
             toolchain:p
             pkgconf:p
-      - name: NSIS
-        shell: pwsh
-        run: |
-          if ("${{ matrix.choco_nsis }}" -eq "true") { choco install nsis -y; "C:\Program Files (x86)\NSIS" | Out-File -Append $env:GITHUB_PATH }
-          else { C:\msys64\usr\bin\pacman.exe -S --noconfirm mingw-w64-x86_64-nsis }
-      - run: go install github.com/xmhrnx/giode-cli/cmd/giode@v0.1.35-alpha.1
+            nsis:p
+      - run: go install github.com/xmhrnx/giode/v2/cli/cmd/giode@v2.0.35-alpha.1
       - name: Signing certificate
         env:
           WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
@@ -210,12 +193,15 @@ jobs:
         run: go run ./internal/cmd/msixmic dist/windows/*.msix
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: windows-${{ matrix.arch }}
           path: |
             dist/windows/*.exe
             dist/windows/*.msix
 
   publish:
+    permissions:
+      contents: write
     needs: [linux, macos, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -226,5 +212,6 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           files: artifacts/**/*
           tag_name: ${{ github.ref_name }}

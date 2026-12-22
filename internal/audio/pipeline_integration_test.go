@@ -58,20 +58,19 @@ func TestEndToEndOnPulseAudio(t *testing.T) {
 
 	measure := func(enabled bool) float64 {
 		p.SetEnabled(enabled)
-		play := exec.Command("pacat", "--playback", "-d", "noise_src", "--format=float32le", "--rate=48000", "--channels=1")
-		play.Stdin = bytes.NewReader(noise(48000 * 4))
-		if err := play.Start(); err != nil {
-			t.Fatal(err)
-		}
-		defer play.Wait()
-		time.Sleep(1500 * time.Millisecond) // let the suppressor settle
+		time.Sleep(3 * time.Second) // let the suppressor and PulseAudio buffers settle
 		rec := exec.Command("parec", "-d", "noisefree_mic", "--format=float32le", "--rate=48000", "--channels=1")
 		var buf bytes.Buffer
 		rec.Stdout = &buf
-		rec.Start()
+		if err := rec.Start(); err != nil {
+			t.Fatal(err)
+		}
 		time.Sleep(1500 * time.Millisecond)
-		rec.Process.Kill()
-		rec.Wait()
+		_ = rec.Process.Kill()
+		_ = rec.Wait()
+		if buf.Len() < engine.SampleRate { // at least 250 ms of mono float32
+			t.Fatalf("parec captured only %d bytes", buf.Len())
+		}
 		return rms(buf.Bytes())
 	}
 
@@ -83,9 +82,12 @@ func TestEndToEndOnPulseAudio(t *testing.T) {
 	if err := p.Start(Config{Input: in, Output: out, BufferMs: 10}); err != nil {
 		t.Fatal(err)
 	}
-	raw := measure(false)
+	// Start with suppression enabled and keep the same stream running.
+	// This keeps buffered raw audio out of the clean measurement.
+	playNoise(t, "noise_src")
 	clean := measure(true)
 	stats := p.Stats()
+	raw := measure(false)
 	t.Logf("raw %.4f, clean %.4f (%.1f dB), audio thread load %.2f%%, latency %.1f ms",
 		raw, clean, 20*math.Log10(raw/clean), stats.Load*100, stats.LatencyMs)
 	if raw < 0.01 {
@@ -94,6 +96,19 @@ func TestEndToEndOnPulseAudio(t *testing.T) {
 	if 20*math.Log10(raw/clean) < 6 { // RNNoise removes ~12 dB of synthetic white noise
 		t.Fatal("noise reduced by less than 6 dB")
 	}
+}
+
+func playNoise(t *testing.T, sink string) {
+	t.Helper()
+	play := exec.Command("pacat", "--playback", "-d", sink, "--format=float32le", "--rate=48000", "--channels=1")
+	play.Stdin = bytes.NewReader(noise(engine.SampleRate * 15))
+	if err := play.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = play.Process.Kill()
+		_ = play.Wait()
+	})
 }
 
 func noise(n int) []byte {
