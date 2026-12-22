@@ -3,8 +3,8 @@
 
 [app]
 name = "NoiseFree"
-id = "io.github.xmhrnx.noisefree"            # reverse-DNS, unique to your app; stores never let it change
-version = "0.1.0"
+id = "app.noisefree"            # reverse-DNS, unique to your app; stores never let it change
+version = "1.0.0"
 build = 1                    # raise for every store upload (giode bump)
 icon = "assets/icon.png"
 package = "."
