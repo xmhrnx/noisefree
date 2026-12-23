@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"github.com/xmhrnx/noisefree/internal/selfupdate"
 
 	"github.com/xmhrnx/giode/v2"
 	"github.com/xmhrnx/giode/v2/system/open"
@@ -99,6 +100,7 @@ func (s *settingsScreen) View() giode.Element {
 			       settingRow("Keep running in the tray", "Closing the window keeps noise removal running.", s.closeToTray),
 			       divider,
 			       settingRow("Start at login", "Have clean audio ready before your first call.", s.atLogin))}
+		       {selfupdate.Updates.Panel()}
 		       {section("info", "About NoiseFree "+version, "Open-source noise removal for every GPU and CPU.", nil,
 			       settingRow("Engines and settings", s.a.svc.Dir, s.openFolder),
 			       divider,

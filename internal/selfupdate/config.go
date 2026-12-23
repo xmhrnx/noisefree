@@ -1,4 +1,4 @@
-// Package selfupdate connects published builds to their GitHub releases.
+// Package selfupdate connects the app window and Settings to one release service.
 package selfupdate
 
 import (
@@ -6,19 +6,12 @@ import (
 	"strings"
 
 	"github.com/xmhrnx/giode/autoupdate"
-	"github.com/xmhrnx/giode/v2"
-	"github.com/xmhrnx/giode/v2/system/notification"
+	controls "github.com/xmhrnx/giode/autoupdate/controls"
 )
 
-// The release workflow records the exact tag, including any fourth
-// component. Local builds must never overwrite a developer's executable.
-//
 //go:embed release.txt
 var tag string
 
-func Config(app *giode.App) autoupdate.Config {
-	return autoupdate.Config{
-		Repo: "noisefree", Name: "NoiseFree", Version: strings.TrimSpace(tag),
-		Notify: func(message string) { _ = notification.Notify(app, "NoiseFree", message) },
-	}
-}
+var Updates = controls.New(autoupdate.Config{
+	Repo: "noisefree", Name: "NoiseFree", Version: strings.TrimSpace(tag),
+}, "NoiseFree")

@@ -59,8 +59,7 @@ func main() {
 		svc.Close()
 		os.Exit(0)
 	}()
-	defer selfupdate.Config(app).Start().Stop()
-	if err := app.Run(root.View); err != nil {
+	if err := selfupdate.Updates.Run(app, root.View); err != nil {
 		log.Fatal(err)
 	}
 }
